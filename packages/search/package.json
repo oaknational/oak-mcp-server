@@ -50,12 +50,12 @@
   },
   "devDependencies": {
     "@elastic/elasticsearch": "^9.5.1",
-    "@elastic/transport": "^9.6.0",
+    "@elastic/transport": "^9.6.1",
     "@types/node": "^24.13.3",
     "openapi3-ts": "4.6.2",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.1"
   },
   "repository": {
     "type": "git",
