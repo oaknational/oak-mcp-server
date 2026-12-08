@@ -15,7 +15,7 @@ locals {
       framework        = "nextjs"
       build_command    = "pnpm --filter @oaknational/mcp-docs build"
       install_command  = "pnpm install --frozen-lockfile"
-      output_directory = "out"
+      output_directory = null
       # Exit 0 skips the build, so production builds never run.
       ignore_command = "[ \"$VERCEL_ENV\" = production ]"
     }
