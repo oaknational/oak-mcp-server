@@ -85,3 +85,10 @@ variable "BLOB_READ_WRITE_TOKEN_PREVIEW" {
   sensitive   = true
   default     = null
 }
+
+variable "protection_bypass_import_id" {
+  description = "Temporary, for the move to vercel_project v4.0.0. The existing bypass as \"<project ID>/<bypass secret>\". Leave unset in a workspace whose project has no bypass yet."
+  type        = string
+  sensitive   = true
+  default     = null
+}
