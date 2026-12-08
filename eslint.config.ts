@@ -95,6 +95,7 @@ export default defineConfig(
       '**/node_modules/**',
       '**/dist/**',
       '**/coverage/**',
+      '**/.terraform/**',
       '.cache/**',
       '.claude/worktrees/**',
       'tools/import-from-ooce/supplied/**',
