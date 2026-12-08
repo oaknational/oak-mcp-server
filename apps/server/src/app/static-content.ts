@@ -15,7 +15,6 @@ import { static as expressStatic } from 'express';
 import type { Express } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { Logger } from '@oaknational/logger';
 import { err, ok, type Result } from '@oaknational/result';
 
@@ -55,28 +54,12 @@ export function resolveStaticRoot(
 }
 
 /**
- * The folders that may hold the static root, most specific first.
- *
- * @remarks
- * On Vercel the working folder is the repository root and the bundle runs
- * from `apps/server/dist`, so the root is `public` beside `dist`. Locally
- * the server runs from the app folder, so the root is `public` under the
- * working folder. Neither candidate names the app's folder.
- *
- * @param cwd - The process working folder.
- * @param moduleDir - The folder of the running module, `dist` once bundled.
- */
-export function staticRootCandidates(cwd: string, moduleDir: string): readonly string[] {
-  return [path.resolve(moduleDir, '..', 'public'), path.resolve(cwd, 'public')];
-}
-
-/**
  * Mounts the static asset root, refusing to serve without it.
  *
  * @remarks
- * The root is located from {@link staticRootCandidates} (beside the bundle on
- * Vercel, under the working folder locally), unless an explicit root is
- * injected. That heuristic used to fail
+ * The root is located by trying `process.cwd()`-relative candidates (the app
+ * runs from the workspace directory locally and from the repository root on
+ * Vercel), unless an explicit root is injected. That heuristic used to fail
  * open: no candidate meant no mount, and the server came up healthy.
  *
  * The design system and brand artwork are delivered from this directory, so
@@ -91,7 +74,13 @@ export function staticRootCandidates(cwd: string, moduleDir: string): readonly s
 function mountStaticAssets(app: Express, log: Logger, staticRoot?: string): void {
   const candidates =
     staticRoot === undefined
-      ? staticRootCandidates(process.cwd(), path.dirname(fileURLToPath(import.meta.url)))
+      ? [
+          // Keep these as literal `path.resolve(process.cwd(), '...')` calls. Vercel's
+          // file tracer (@vercel/nft) reads them at build time and ships the folder in
+          // the function. A computed path ships nothing, and the server can't boot.
+          path.resolve(process.cwd(), 'public'),
+          path.resolve(process.cwd(), 'apps/server/public'),
+        ]
       : [staticRoot];
   const resolution = resolveStaticRoot(candidates, fs.existsSync);
 

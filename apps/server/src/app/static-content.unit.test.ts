@@ -1,6 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
-import { resolveStaticRoot, staticRootCandidates } from './static-content.js';
+import { resolveStaticRoot } from './static-content.js';
 import { OAK_ASSETS_MARKER, OAK_DS_MARKER } from './static-asset-paths.js';
 
 /**
@@ -56,30 +60,25 @@ describe('resolveStaticRoot', () => {
 });
 
 /**
- * Where the server looks for its static root.
+ * The static root the server ships with on Vercel.
  *
- * On Vercel the working folder is the repository root (`/var/task`), and the
- * bundle runs from `apps/server/dist/server.js`, so the root sits beside
- * `dist/`. Locally the server runs from `apps/server`, so `public` is under
- * the working folder. Neither candidate names the app's folder, so renaming
- * it can't strand the root again.
+ * On Vercel the working folder is the repository root. Vercel's file tracer
+ * only ships the folder when the code names it with a literal
+ * `path.resolve(process.cwd(), '...')` call, so both the call and the folder
+ * have to stay in step. A rename that breaks either fails here, not in
+ * production (MCP-1029).
  */
-describe('staticRootCandidates', () => {
-  it('finds the root beside the bundle on Vercel', () => {
-    const candidates = staticRootCandidates('/var/task', '/var/task/apps/server/dist');
+describe('static root on Vercel', () => {
+  const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const repoRoot = path.resolve(appDir, '..', '..');
 
-    expect(candidates[0]).toBe('/var/task/apps/server/public');
+  it('names the app public folder with a literal the file tracer can follow', () => {
+    const source = fs.readFileSync(path.join(appDir, 'src/app/static-content.ts'), 'utf8');
+
+    expect(source).toContain("path.resolve(process.cwd(), 'apps/server/public')");
   });
 
-  it('falls back to public under the working folder for local runs', () => {
-    const candidates = staticRootCandidates('/repo/apps/server', '/repo/apps/server/src/app');
-
-    expect(candidates).toContain('/repo/apps/server/public');
-  });
-
-  it('names no app folder', () => {
-    const candidates = staticRootCandidates('/var/task', '/var/task/apps/server/dist');
-
-    expect(candidates.every((candidate) => !candidate.includes('oak-curriculum-mcp'))).toBe(true);
+  it('points at a folder that exists from the repository root', () => {
+    expect(fs.existsSync(path.join(repoRoot, 'apps/server/public'))).toBe(true);
   });
 });
