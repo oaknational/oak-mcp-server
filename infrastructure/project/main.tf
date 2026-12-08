@@ -8,7 +8,7 @@ resource "terraform_data" "workspace_validation" {
 }
 
 module "vercel" {
-  source = "github.com/oaknational/oak-terraform-modules//modules/vercel_project?ref=78973e07c13060271f66a558dbb11d295deae0e8"
+  source = "github.com/oaknational/oak-terraform-modules//modules/vercel_project?ref=v4.0.0"
 
   build_type                       = var.build_type
   cloudflare_zone_domain           = var.cloudflare_zone_domain
