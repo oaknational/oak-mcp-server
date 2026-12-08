@@ -78,10 +78,3 @@ variable "TEST_ERROR_SECRET_PREVIEW" {
   sensitive   = true
   default     = null
 }
-
-variable "BLOB_READ_WRITE_TOKEN_PREVIEW" {
-  description = "Read-write token of the preview Blob store."
-  type        = string
-  sensitive   = true
-  default     = null
-}
