@@ -75,8 +75,11 @@ function mountStaticAssets(app: Express, log: Logger, staticRoot?: string): void
   const candidates =
     staticRoot === undefined
       ? [
+          // Keep these as literal `path.resolve(process.cwd(), '...')` calls. Vercel's
+          // file tracer (@vercel/nft) reads them at build time and ships the folder in
+          // the function. A computed path ships nothing, and the server can't boot.
           path.resolve(process.cwd(), 'public'),
-          path.resolve(process.cwd(), 'apps/oak-curriculum-mcp-streamable-http/public'),
+          path.resolve(process.cwd(), 'apps/server/public'),
         ]
       : [staticRoot];
   const resolution = resolveStaticRoot(candidates, fs.existsSync);

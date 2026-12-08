@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import { resolveStaticRoot } from './static-content.js';
@@ -52,5 +56,29 @@ describe('resolveStaticRoot', () => {
     if (result.ok) {
       expect(result.value).toBe(root);
     }
+  });
+});
+
+/**
+ * The static root the server ships with on Vercel.
+ *
+ * On Vercel the working folder is the repository root. Vercel's file tracer
+ * only ships the folder when the code names it with a literal
+ * `path.resolve(process.cwd(), '...')` call, so both the call and the folder
+ * have to stay in step. A rename that breaks either fails here, not in
+ * production (MCP-1029).
+ */
+describe('static root on Vercel', () => {
+  const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const repoRoot = path.resolve(appDir, '..', '..');
+
+  it('names the app public folder with a literal the file tracer can follow', () => {
+    const source = fs.readFileSync(path.join(appDir, 'src/app/static-content.ts'), 'utf8');
+
+    expect(source).toContain("path.resolve(process.cwd(), 'apps/server/public')");
+  });
+
+  it('points at a folder that exists from the repository root', () => {
+    expect(fs.existsSync(path.join(repoRoot, 'apps/server/public'))).toBe(true);
   });
 });
