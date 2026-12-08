@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveStaticRoot } from './static-content.js';
+import { resolveStaticRoot, staticRootCandidates } from './static-content.js';
 import { OAK_ASSETS_MARKER, OAK_DS_MARKER } from './static-asset-paths.js';
 
 /**
@@ -52,5 +52,34 @@ describe('resolveStaticRoot', () => {
     if (result.ok) {
       expect(result.value).toBe(root);
     }
+  });
+});
+
+/**
+ * Where the server looks for its static root.
+ *
+ * On Vercel the working folder is the repository root (`/var/task`), and the
+ * bundle runs from `apps/server/dist/server.js`, so the root sits beside
+ * `dist/`. Locally the server runs from `apps/server`, so `public` is under
+ * the working folder. Neither candidate names the app's folder, so renaming
+ * it can't strand the root again.
+ */
+describe('staticRootCandidates', () => {
+  it('finds the root beside the bundle on Vercel', () => {
+    const candidates = staticRootCandidates('/var/task', '/var/task/apps/server/dist');
+
+    expect(candidates[0]).toBe('/var/task/apps/server/public');
+  });
+
+  it('falls back to public under the working folder for local runs', () => {
+    const candidates = staticRootCandidates('/repo/apps/server', '/repo/apps/server/src/app');
+
+    expect(candidates).toContain('/repo/apps/server/public');
+  });
+
+  it('names no app folder', () => {
+    const candidates = staticRootCandidates('/var/task', '/var/task/apps/server/dist');
+
+    expect(candidates.every((candidate) => !candidate.includes('oak-curriculum-mcp'))).toBe(true);
   });
 });
