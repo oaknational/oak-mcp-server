@@ -12,7 +12,7 @@ locals {
     }
     docs = {
       root_directory   = "apps/docs"
-      framework        = "nextjs"
+      framework        = "other"
       build_command    = "pnpm --filter @oaknational/mcp-docs build"
       install_command  = "pnpm install --frozen-lockfile"
       output_directory = "out"
