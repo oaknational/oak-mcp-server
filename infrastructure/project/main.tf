@@ -7,6 +7,13 @@ resource "terraform_data" "workspace_validation" {
   }
 }
 
+check "production_secrets" {
+  assert {
+    condition     = var.build_type != "function" || length(local.unset_production_secrets) == 0
+    error_message = "The server's production deployment lacks: ${join(", ", local.unset_production_secrets)}. Set each as a <name>_PRODUCTION workspace variable before cutover."
+  }
+}
+
 module "vercel" {
   source = "github.com/oaknational/oak-terraform-modules//modules/vercel_project?ref=v4.0.0"
 
