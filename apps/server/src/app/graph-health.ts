@@ -45,6 +45,12 @@ function withinWait(health: Promise<GraphHealth>): Promise<GraphHealth> {
 export function createGraphHealthReader(deps: {
   readonly readLatest: () => Promise<string | null>;
   readonly onBecameStale: (health: GraphHealth) => void;
+  /**
+   * Keeps the host alive until a read settles. `/healthz` answers before the
+   * read ends, and Vercel pauses a function once it has responded, while the
+   * read's timeout keeps counting.
+   */
+  readonly waitUntil: (promise: Promise<unknown>) => void;
   readonly now?: () => number;
 }): () => Promise<GraphHealth> {
   const now = deps.now ?? Date.now;
@@ -75,11 +81,14 @@ export function createGraphHealthReader(deps: {
   }
 
   function reread(): Promise<GraphHealth> {
-    inFlight ??= read()
-      .catch(() => cached?.health ?? UNKNOWN_GRAPH_HEALTH)
-      .finally(() => {
-        inFlight = undefined;
-      });
+    if (inFlight === undefined) {
+      inFlight = read()
+        .catch(() => cached?.health ?? UNKNOWN_GRAPH_HEALTH)
+        .finally(() => {
+          inFlight = undefined;
+        });
+      deps.waitUntil(inFlight);
+    }
     return inFlight;
   }
 

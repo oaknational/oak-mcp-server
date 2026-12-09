@@ -175,6 +175,7 @@ describe('graph field on /healthz', () => {
         readLatest: options.readLatest,
         now: () => options.now,
         onBecameStale,
+        waitUntil: () => undefined,
       }),
       'required-for-post',
     );
@@ -257,6 +258,7 @@ describe('graph field on /healthz', () => {
       createGraphHealthReader({
         readLatest: () => Promise.resolve(null),
         now: () => generatedAtMs,
+        waitUntil: () => undefined,
         onBecameStale: () => {
           throw new Error('sentry unavailable');
         },
