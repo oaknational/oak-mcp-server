@@ -175,7 +175,7 @@ Roll back when the probes fail 5 minutes after the switch, when the latency rule
 
 ## Rehearse the rollback on staging
 
-Rehearse before [P20](https://linear.app/oaknational/issue/MCP-820) merges. Use `mcp-staging.thenational.academy` and staging credentials. Confirm the two Vercel projects are in the same team before testing the project-domain move.
+Rehearse before [P20](https://linear.app/oaknational/issue/MCP-820) merges. Use `mcp-staging.thenational.academy` and staging credentials. Confirm the two Vercel projects are in the same team before testing the project-domain move. If staging uses a Clerk development instance, each probe check below excludes `server-tools`, `server-mcpfoo` and `server-mcp-not-a-path`, as in [Prove staging and rehearse the move](#prove-staging-and-rehearse-the-move). Every other line must print `ok`. The candidate and production checks keep every probe.
 
 1. The cutover agent [records the server version](#check-the-server-version) at each staging origin. Use distinct versions so the header proves which project answered. Run `pnpm edge:probes --server-only https://mcp-staging.thenational.academy` and confirm that every probe passes through the new origin.
 2. The operator moves the staging hostname to the previous project using Vercel's project-domain move. Record whether Vercel also requires a CNAME update and when to apply it.
