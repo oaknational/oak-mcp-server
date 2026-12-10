@@ -10,6 +10,8 @@ import type { ExtractedKeyword } from '../extractors/index.js';
 import {
   keywordNodeId,
   lessonNodeId,
+  type GraphCorpusEdge,
+  type GraphCorpusKeywordDefinition,
   type GraphCorpusKeywordNode,
   type GraphCorpusKeywordNodeId,
   type GraphCorpusLessonNodeId,
@@ -37,7 +39,6 @@ export function buildKeywordNodes(keywords: readonly ExtractedKeyword[]): Keywor
       kind: 'keyword',
       id: keywordNodeId(keyword.term),
       term: keyword.displayTerm,
-      description: keyword.definition,
       frequency: keyword.lessonSlugs.length,
       firstYear: keyword.firstYear,
       subjects: keyword.subjects,
@@ -54,4 +55,45 @@ export function buildKeywordNodes(keywords: readonly ExtractedKeyword[]): Keywor
   );
 
   return { nodes, edgePairs };
+}
+
+/**
+ * Builds the keyword definitions section: every definition lessons wrote,
+ * each with the lessons that wrote it.
+ *
+ * Membership comes from the `containsKeyword` edges, as `unitLessonRuns`
+ * takes its membership from `containsLesson`: a lesson is kept on a
+ * definition only when its edge to the keyword survived assembly, so every
+ * reference resolves. A definition left with no lessons is dropped. Output is
+ * sorted by keyword id, then term, then definition; each `lessonIds` list is
+ * id-sorted.
+ */
+export function buildKeywordDefinitions(
+  edges: readonly GraphCorpusEdge[],
+  keywords: readonly ExtractedKeyword[],
+): readonly GraphCorpusKeywordDefinition[] {
+  const edgeKeys = new Set(
+    edges
+      .filter((edge) => edge.type === 'containsKeyword')
+      .map((edge) => `${edge.source}\u0000${edge.target}`),
+  );
+  return keywords
+    .flatMap((keyword) => {
+      const keywordId = keywordNodeId(keyword.term);
+      return keyword.definitions.flatMap((entry): GraphCorpusKeywordDefinition[] => {
+        const lessonIds = entry.lessonSlugs
+          .map(lessonNodeId)
+          .filter((lessonId) => edgeKeys.has(`${lessonId}\u0000${keywordId}`))
+          .sort((a, b) => a.localeCompare(b));
+        return lessonIds.length === 0
+          ? []
+          : [{ keywordId, term: entry.term, definition: entry.definition, lessonIds }];
+      });
+    })
+    .sort(
+      (a, b) =>
+        a.keywordId.localeCompare(b.keywordId) ||
+        a.term.localeCompare(b.term) ||
+        a.definition.localeCompare(b.definition),
+    );
 }

@@ -5,7 +5,13 @@ import { createCurriculumGraphViews } from './views.js';
 
 function countingCorpus(): { readonly corpus: CurriculumGraphCorpus; nodeReads: () => number } {
   let reads = 0;
-  const empty: CurriculumGraphCorpus = { nodes: [], edges: [], sequences: [], unitLessonRuns: [] };
+  const empty: CurriculumGraphCorpus = {
+    nodes: [],
+    edges: [],
+    sequences: [],
+    unitLessonRuns: [],
+    keywordDefinitions: [],
+  };
   const corpus: CurriculumGraphCorpus = {
     get nodes() {
       reads += 1;
@@ -14,6 +20,7 @@ function countingCorpus(): { readonly corpus: CurriculumGraphCorpus; nodeReads: 
     edges: empty.edges,
     sequences: empty.sequences,
     unitLessonRuns: empty.unitLessonRuns,
+    keywordDefinitions: empty.keywordDefinitions,
   };
   return { corpus, nodeReads: () => reads };
 }

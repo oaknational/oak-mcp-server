@@ -4,8 +4,14 @@ import type { GraphCorpus } from '@oaknational/sdk-codegen/graph-corpus';
 import { isRecord, parseGraphCorpus } from './corpus-shape.js';
 import type { ObjectStore, VersionedObject } from './object-store.js';
 
-/** Version of the stored snapshot shape. */
-export const GRAPH_CORPUS_SCHEMA_VERSION = 1;
+/**
+ * Version of the stored snapshot shape. Snapshots live under
+ * `graph-corpus/v<version>/`, so a server only ever reads snapshots of its own
+ * shape. Version 2 moved keyword definitions off the keyword node, which held
+ * whichever lesson sorted first, into `keywordDefinitions`, every definition
+ * lessons wrote (COM-768).
+ */
+export const GRAPH_CORPUS_SCHEMA_VERSION = 2;
 
 /** Dated copies kept beside `latest.json`. */
 export const RETAINED_DATED_COPIES = 8;

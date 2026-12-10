@@ -11,14 +11,15 @@
  *
  * Results are bounded top-N ({@link DEFAULT_KEYWORD_LIMIT} default, ceiling
  * {@link MAX_KEYWORD_LIMIT}) with honest totals (`totalMatchingKeywords`,
- * `hasMore`). Each entry is decorated with its in-scope placing lessons
- * (id-sorted, windowed at {@link KEYWORD_LESSON_DECORATION_LIMIT} with
- * `hasMoreLessons`) — richness arrives via edge traversal on the one-graph
- * substrate, never a fat node.
+ * `hasMore`). Each entry carries every definition written by an in-scope
+ * lesson, with how many in-scope lessons wrote it. No definition is picked
+ * over another, and none comes from outside the scope: narrowed to one
+ * lesson, a keyword carries that lesson's own definition (COM-768).
  */
 
 import { ok, err, type Result } from '@oaknational/result';
 import {
+  type GraphCorpusKeywordDefinition,
   type GraphCorpusKeywordNode,
   type GraphCorpusLessonNode,
   type GraphCorpusLessonNodeId,
@@ -35,20 +36,26 @@ export const DEFAULT_KEYWORD_LIMIT = 25;
 /** Inclusive top-N ceiling; a larger limit is `KeywordLimitInvalid` (bounded-retrieval contract). */
 export const MAX_KEYWORD_LIMIT = 100;
 
-/** Per-keyword in-scope lesson decoration window (id-sorted; `hasMoreLessons` marks the cut). */
-export const KEYWORD_LESSON_DECORATION_LIMIT = 10;
+/** One definition written by in-scope lessons, with how many of them wrote it. */
+export interface ScopedKeywordDefinition {
+  readonly term: string;
+  readonly definition: string;
+  readonly lessonCount: number;
+}
 
-/** One ranked keyword with its in-scope placement count and windowed lesson decoration. */
-export interface KeywordLessons {
+/**
+ * One ranked keyword: its node, its in-scope placement count, and every
+ * definition its in-scope lessons wrote, most-written first.
+ */
+export interface RankedKeyword {
   readonly keyword: GraphCorpusKeywordNode;
   readonly scopedLessonCount: number;
-  readonly lessons: readonly GraphCorpusLessonNode[];
-  readonly hasMoreLessons: boolean;
+  readonly definitions: readonly ScopedKeywordDefinition[];
 }
 
 /** Anchored result: ranked bounded keywords with honest totals and anchor resolution reports. */
 export interface KeywordSubgraph {
-  readonly keywords: readonly KeywordLessons[];
+  readonly keywords: readonly RankedKeyword[];
   readonly totalMatchingKeywords: number;
   readonly limit: number;
   readonly hasMore: boolean;
@@ -81,17 +88,46 @@ function validateLimit(limit: number | undefined): Result<number, KeywordLimitIn
   return ok(resolved);
 }
 
-/** Builds one ranked entry: the keyword with its id-sorted, windowed in-scope lessons. */
+/** A keyword with the in-scope lessons that place it, before its definitions are scoped. */
+interface ScopedKeyword {
+  readonly keyword: GraphCorpusKeywordNode;
+  readonly lessons: readonly GraphCorpusLessonNode[];
+}
+
+/**
+ * The definitions written by the given lessons, each with how many of them
+ * wrote it: most-written first, then by term and text. A definition no
+ * in-scope lesson wrote is left out.
+ */
+function scopeDefinitions(
+  definitions: readonly GraphCorpusKeywordDefinition[],
+  lessons: readonly GraphCorpusLessonNode[],
+): readonly ScopedKeywordDefinition[] {
+  const inScope = new Set<GraphCorpusNodeId>(lessons.map((lesson) => lesson.id));
+  return definitions
+    .map((entry): ScopedKeywordDefinition => ({
+      term: entry.term,
+      definition: entry.definition,
+      lessonCount: entry.lessonIds.filter((lessonId) => inScope.has(lessonId)).length,
+    }))
+    .filter((entry) => entry.lessonCount > 0)
+    .sort(
+      (a, b) =>
+        b.lessonCount - a.lessonCount ||
+        a.term.localeCompare(b.term) ||
+        a.definition.localeCompare(b.definition),
+    );
+}
+
+/** Builds one ranked entry: the keyword with the definitions its in-scope lessons wrote. */
 function keywordEntry(
-  keyword: GraphCorpusKeywordNode,
-  scopedLessons: readonly GraphCorpusLessonNode[],
-): KeywordLessons {
-  const sorted = [...scopedLessons].sort((a, b) => a.id.localeCompare(b.id));
+  projection: CurriculumKeywordProjection,
+  { keyword, lessons }: ScopedKeyword,
+): RankedKeyword {
   return {
     keyword,
-    scopedLessonCount: sorted.length,
-    lessons: sorted.slice(0, KEYWORD_LESSON_DECORATION_LIMIT),
-    hasMoreLessons: sorted.length > KEYWORD_LESSON_DECORATION_LIMIT,
+    scopedLessonCount: lessons.length,
+    definitions: scopeDefinitions(projection.definitionsByKeywordId.get(keyword.id) ?? [], lessons),
   };
 }
 
@@ -161,7 +197,7 @@ function rankScopedKeywords(
   subject: string,
   keyStage: string,
   scope: NarrowingScope,
-): readonly KeywordLessons[] {
+): readonly ScopedKeyword[] {
   const scopedLessonsByKeyword = new Map<
     GraphCorpusNodeId,
     { readonly keyword: GraphCorpusKeywordNode; readonly lessons: GraphCorpusLessonNode[] }
@@ -179,12 +215,9 @@ function rankScopedKeywords(
       }
     }
   }
-  return [...scopedLessonsByKeyword.values()]
-    .map(({ keyword, lessons: scoped }) => keywordEntry(keyword, scoped))
-    .sort(
-      (a, b) =>
-        b.scopedLessonCount - a.scopedLessonCount || a.keyword.id.localeCompare(b.keyword.id),
-    );
+  return [...scopedLessonsByKeyword.values()].sort(
+    (a, b) => b.lessons.length - a.lessons.length || a.keyword.id.localeCompare(b.keyword.id),
+  );
 }
 
 /**
@@ -215,7 +248,7 @@ export function keywordsForSubjectKeyStage(
   const scope = resolveNarrowing(projection, options);
   const ranked = rankScopedKeywords(projection, subject, keyStage, scope);
   return ok({
-    keywords: ranked.slice(0, limit),
+    keywords: ranked.slice(0, limit).map((scoped) => keywordEntry(projection, scoped)),
     totalMatchingKeywords: ranked.length,
     limit,
     hasMore: ranked.length > limit,

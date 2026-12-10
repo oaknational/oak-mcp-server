@@ -81,8 +81,9 @@ const KEYWORD_ENVELOPE = z.object({
         frequency: z.number(),
       }),
       scopedLessonCount: z.number(),
-      lessons: z.array(z.object({ id: z.string() })),
-      hasMoreLessons: z.boolean(),
+      definitions: z.array(
+        z.object({ term: z.string(), definition: z.string(), lessonCount: z.number() }),
+      ),
     }),
   ),
   totalMatchingKeywords: z.number(),
@@ -105,6 +106,13 @@ describe('GET_KEYWORD_GRAPH_TOOL_DEF', () => {
 
   it('states the snapshot semantics honestly', () => {
     expect(GET_KEYWORD_GRAPH_TOOL_DEF.description).toContain('snapshot');
+  });
+
+  it('says definitions come from the in-scope lessons, and how to get one lesson’s own', () => {
+    expect(GET_KEYWORD_GRAPH_TOOL_DEF.description).toContain('definitions');
+    expect(GET_KEYWORD_GRAPH_TOOL_DEF.description).toContain('lessonCount');
+    expect(GET_KEYWORD_GRAPH_TOOL_DEF.description).toContain('never come from outside the scope');
+    expect(GET_KEYWORD_GRAPH_TOOL_DEF.description).toContain('lessonSlugs');
   });
 
   it('states the firstYear key-stage coarseness', () => {

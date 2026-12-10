@@ -9,10 +9,10 @@
  * anchor-matching lessons place the keyword), descending, with the
  * kind-qualified keyword id as the deterministic tie-break. Results are
  * bounded top-N ({@link DEFAULT_KEYWORD_LIMIT} default,
- * {@link MAX_KEYWORD_LIMIT} ceiling) with honest totals, and each entry is
- * decorated with its in-scope placing lessons (id-sorted, windowed at
- * {@link KEYWORD_LESSON_DECORATION_LIMIT} — richness via edge traversal,
- * never a fat node). These tests run over the invented fixture corpus and
+ * {@link MAX_KEYWORD_LIMIT} ceiling) with honest totals, and each entry
+ * carries every definition its in-scope lessons wrote, with how many of them
+ * wrote it — never a definition from outside the scope (COM-768). These
+ * tests run over the invented fixture corpus and
  * check results against a separately-computed reference adjacency built here
  * from `fixtureCorpus.edges` (same corpus source, deliberately simpler
  * accumulation than the projection's), plus implementation-independent
@@ -23,11 +23,7 @@ import { unwrapErr } from '@oaknational/result';
 import type { GraphCorpusNode } from '@oaknational/sdk-codegen/graph-corpus';
 import { describe, expect, it } from 'vitest';
 
-import {
-  DEFAULT_KEYWORD_LIMIT,
-  KEYWORD_LESSON_DECORATION_LIMIT,
-  MAX_KEYWORD_LIMIT,
-} from './keyword-view.js';
+import { DEFAULT_KEYWORD_LIMIT, MAX_KEYWORD_LIMIT } from './keyword-view.js';
 import { fixtureCorpus } from './__tests__/fixture-corpus.js';
 import { bareSlug, required, unwrapOk } from './test-helpers.js';
 import { createCurriculumGraphViews } from './views.js';
@@ -78,6 +74,15 @@ const lessonIdsByUnitId = (() => {
   }
   return adjacency;
 })();
+
+/** Reference: the definition texts a lesson wrote for a keyword (from the keywordDefinitions section). */
+function definitionsWrittenBy(lessonId: string, keywordId: string): readonly string[] {
+  return fixtureCorpus.keywordDefinitions
+    .filter(
+      (entry) => entry.keywordId === keywordId && entry.lessonIds.some((id) => id === lessonId),
+    )
+    .map((entry) => entry.definition);
+}
 
 /** Reference in-scope keyword counts for a subject+keyStage: keyword id → placing-lesson count. */
 function referenceScopedCounts(subject: string, keyStage: string): Map<string, number> {
@@ -178,19 +183,54 @@ describe('keyword view — bounded anchored frequency-ranked retrieval', () => {
     }
   });
 
-  it('decorates each keyword with its in-scope placing lessons, id-sorted and windowed', () => {
-    const result = keywordsForSubjectKeyStage(richAnchor.subject, richAnchor.keyStage);
+  it("serves only the definitions in-scope lessons wrote, never another subject's", () => {
+    const maths = unwrapOk(
+      keywordsForSubjectKeyStage('maths', 'ks2', { limit: MAX_KEYWORD_LIMIT }),
+    );
+    const science = unwrapOk(
+      keywordsForSubjectKeyStage('science', 'ks3', { limit: MAX_KEYWORD_LIMIT }),
+    );
+    const numeral = (entries: typeof maths.keywords) =>
+      required(
+        entries.find((entry) => entry.keyword.id === 'keyword:numeral'),
+        'numeral missing from scope',
+      );
 
-    const top = required(unwrapOk(result).keywords[0], 'rich anchor returned no keywords');
-    expect(top.scopedLessonCount).toBeGreaterThan(KEYWORD_LESSON_DECORATION_LIMIT);
-    expect(top.lessons).toHaveLength(KEYWORD_LESSON_DECORATION_LIMIT);
-    expect(top.hasMoreLessons).toBe(true);
-    const ids = top.lessons.map((lesson) => lesson.id);
-    expect(ids).toStrictEqual([...ids].sort((a, b) => a.localeCompare(b)));
-    for (const lesson of top.lessons) {
-      expect(lesson.subject).toBe(richAnchor.subject);
-      expect(lesson.keyStage).toBe(richAnchor.keyStage);
-      expect(keywordIdsByLessonId.get(lesson.id)).toContain(top.keyword.id);
+    expect(numeral(maths.keywords).definitions).toStrictEqual([
+      {
+        term: 'numeral',
+        definition: 'Invented definition of numeral.',
+        lessonCount: numeral(maths.keywords).scopedLessonCount,
+      },
+    ]);
+    expect(numeral(science.keywords).definitions).toStrictEqual([
+      { term: 'numeral', definition: 'Invented science definition of numeral.', lessonCount: 1 },
+    ]);
+  });
+
+  it('lists every in-scope wording with its lesson count, most-written first', () => {
+    const result = keywordsForSubjectKeyStage(richAnchor.subject, richAnchor.keyStage, {
+      limit: MAX_KEYWORD_LIMIT,
+    });
+
+    const fraction = required(
+      unwrapOk(result).keywords.find((entry) => entry.keyword.id === 'keyword:fraction'),
+      'fraction missing from scope',
+    );
+    expect(fraction.definitions).toStrictEqual([
+      { term: 'fraction', definition: 'Invented definition of fraction.', lessonCount: 2 },
+      { term: 'fraction', definition: 'Invented rewording of fraction.', lessonCount: 2 },
+    ]);
+    for (const entry of unwrapOk(result).keywords) {
+      // Each fixture lesson writes one definition per keyword, so the counts
+      // add up to the keyword's in-scope lessons.
+      const total = entry.definitions.reduce((sum, definition) => sum + definition.lessonCount, 0);
+      expect(total).toBe(entry.scopedLessonCount);
+      for (let i = 1; i < entry.definitions.length; i += 1) {
+        const prev = required(entry.definitions[i - 1], 'definition missing');
+        const curr = required(entry.definitions[i], 'definition missing');
+        expect(prev.lessonCount).toBeGreaterThanOrEqual(curr.lessonCount);
+      }
     }
   });
 
@@ -239,15 +279,16 @@ describe('keyword view — bounded anchored frequency-ranked retrieval', () => {
     const unitLessonIds = new Set(lessonIdsByUnitId.get(keywordedUnit) ?? []);
     for (const entry of value.keywords) {
       // Count fidelity: the scoped count is bounded by the unit's lesson set,
-      // and below the decoration window it must equal the visible (all
-      // in-unit) lessons — an out-of-unit lesson inflating the count would
-      // break this without needing a recomputed reference.
+      // and the definitions' counts add up to it — an out-of-unit lesson
+      // inflating either would break this without a recomputed reference.
       expect(entry.scopedLessonCount).toBeLessThanOrEqual(unitLessonIds.size);
-      expect(entry.lessons).toHaveLength(
-        Math.min(entry.scopedLessonCount, KEYWORD_LESSON_DECORATION_LIMIT),
+      const total = entry.definitions.reduce((sum, definition) => sum + definition.lessonCount, 0);
+      expect(total).toBe(entry.scopedLessonCount);
+      const inUnit = new Set(
+        [...unitLessonIds].flatMap((lessonId) => definitionsWrittenBy(lessonId, entry.keyword.id)),
       );
-      for (const lesson of entry.lessons) {
-        expect(unitLessonIds.has(lesson.id)).toBe(true);
+      for (const definition of entry.definitions) {
+        expect(inUnit.has(definition.definition)).toBe(true);
       }
     }
   });
@@ -278,7 +319,10 @@ describe('keyword view — bounded anchored frequency-ranked retrieval', () => {
     for (const entry of value.keywords) {
       expect(referenceKeywords).toContain(entry.keyword.id);
       expect(entry.scopedLessonCount).toBe(1);
-      expect(entry.lessons.map((lesson) => lesson.id)).toStrictEqual([keywordedLesson]);
+      expect(entry.definitions.map((definition) => definition.definition)).toStrictEqual(
+        definitionsWrittenBy(keywordedLesson, entry.keyword.id),
+      );
+      expect(entry.definitions.map((definition) => definition.lessonCount)).toStrictEqual([1]);
     }
   });
 

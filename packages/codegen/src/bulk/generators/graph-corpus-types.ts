@@ -102,15 +102,34 @@ export interface GraphCorpusMisconceptionNode {
  * never via a fat node. `term` carries the first-occurrence display casing;
  * the normalised form lives in the id. `frequency` is the unique-lesson
  * count; `firstYear` is key-stage-derived (coarse), not placement-year.
+ * The node carries no definition: lessons write their own, so definitions
+ * live in {@link GraphCorpusKeywordDefinition}, each with its lessons.
  */
 export interface GraphCorpusKeywordNode {
   readonly kind: 'keyword';
   readonly id: GraphCorpusKeywordNodeId;
   readonly term: string;
-  readonly description: string;
   readonly frequency: number;
   readonly firstYear: number;
   readonly subjects: readonly string[];
+}
+
+/**
+ * One definition of a keyword as lessons wrote it, with the lessons that
+ * wrote it.
+ *
+ * @remarks
+ * Oak writes a definition per lesson, and one word can mean different things
+ * in different subjects, so a keyword has as many definitions as distinct
+ * texts its lessons wrote. Grouped by exact term and text (trimmed,
+ * whitespace collapsed); rewordings stay separate. Every `lessonIds` entry
+ * has a `containsKeyword` edge to `keywordId`.
+ */
+export interface GraphCorpusKeywordDefinition {
+  readonly keywordId: GraphCorpusKeywordNodeId;
+  readonly term: string;
+  readonly definition: string;
+  readonly lessonIds: readonly GraphCorpusLessonNodeId[];
 }
 
 /** Any node in the graph corpus (discriminated on `kind`). */
@@ -202,6 +221,7 @@ export interface GraphCorpus {
   readonly edges: readonly GraphCorpusEdge[];
   readonly sequences: readonly GraphCorpusSequence[];
   readonly unitLessonRuns: readonly GraphCorpusUnitLessonRun[];
+  readonly keywordDefinitions: readonly GraphCorpusKeywordDefinition[];
   readonly droppedEdges: readonly GraphCorpusDroppedEdge[];
   readonly droppedDuplicates: readonly GraphCorpusDroppedDuplicate[];
   readonly seeAlso: string;

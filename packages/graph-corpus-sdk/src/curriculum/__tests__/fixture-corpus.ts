@@ -1,6 +1,7 @@
 import type {
   GraphCorpus,
   GraphCorpusEdge,
+  GraphCorpusKeywordDefinition,
   GraphCorpusKeywordNode,
   GraphCorpusLessonNode,
   GraphCorpusMisconceptionNode,
@@ -213,12 +214,49 @@ function keywordNodes(): readonly GraphCorpusKeywordNode[] {
       kind: 'keyword',
       id: `keyword:${term}`,
       term,
-      description: `Invented definition of ${term}.`,
       frequency: units.length,
       firstYear: Math.min(...units.map((unit) => unit.year ?? Number.POSITIVE_INFINITY)),
       subjects: [...new Set(units.map((unit) => unit.subject))].sort(),
     };
   });
+}
+
+/**
+ * The definition a fixture lesson writes for a term. Science lessons give
+ * "numeral" a meaning of their own, and two maths lessons reword "fraction",
+ * so the keyword view has cross-subject and same-subject variety to scope.
+ */
+function definitionOf(lessonSlug: string, term: string): string {
+  if (term === 'numeral' && /^lesson-s\d/.test(lessonSlug)) {
+    return 'Invented science definition of numeral.';
+  }
+  if (term === 'fraction' && (lessonSlug === 'lesson-a-3' || lessonSlug === 'lesson-b-1')) {
+    return 'Invented rewording of fraction.';
+  }
+  return `Invented definition of ${term}.`;
+}
+
+function keywordDefinitions(): readonly GraphCorpusKeywordDefinition[] {
+  const groups = new Map<string, { term: string; definition: string; lessonSlugs: string[] }>();
+  for (const lesson of LESSONS) {
+    for (const term of lesson.keywords) {
+      const definition = definitionOf(lesson.slug, term);
+      const key = `${term}\u0000${definition}`;
+      const group = groups.get(key) ?? { term, definition, lessonSlugs: [] };
+      group.lessonSlugs.push(lesson.slug);
+      groups.set(key, group);
+    }
+  }
+  return [...groups.values()]
+    .map((group): GraphCorpusKeywordDefinition => ({
+      keywordId: `keyword:${group.term}`,
+      term: group.term,
+      definition: group.definition,
+      lessonIds: group.lessonSlugs.map((slug) => `lesson:${slug}` as const).sort(),
+    }))
+    .sort(
+      (a, b) => a.keywordId.localeCompare(b.keywordId) || a.definition.localeCompare(b.definition),
+    );
 }
 
 function sequences(): readonly GraphCorpusSequence[] {
@@ -330,6 +368,7 @@ function buildFixtureCorpus(): GraphCorpus {
     edges: corpusEdges,
     sequences: sequences(),
     unitLessonRuns: unitLessonRuns(),
+    keywordDefinitions: keywordDefinitions(),
     droppedEdges: [],
     droppedDuplicates: [],
     seeAlso: 'fixture',

@@ -30,6 +30,7 @@ function snapshotAt(downloadedAt: string, totalNodes = 3): GraphCorpusSnapshot {
     edges: [],
     sequences: [],
     unitLessonRuns: [],
+    keywordDefinitions: [],
   } as unknown as GraphCorpus;
   return {
     schemaVersion: GRAPH_CORPUS_SCHEMA_VERSION,
@@ -74,7 +75,7 @@ describe.each(stores)('graph corpus snapshot store over the %s store', (_name, m
     expect(written.latestKey).toBe(
       `graph-corpus/v${String(GRAPH_CORPUS_SCHEMA_VERSION)}/latest.json`,
     );
-    expect(written.datedKey).toBe('graph-corpus/v1/2026-09-03T11-18-46-637Z.json');
+    expect(written.datedKey).toBe('graph-corpus/v2/2026-09-03T11-18-46-637Z.json');
     const latest = await store.readLatest();
     expect(latest).not.toBeNull();
     expect(unwrap(parseGraphCorpusSnapshot(latest ?? ''))).toEqual(snapshot);
@@ -88,7 +89,7 @@ describe.each(stores)('graph corpus snapshot store over the %s store', (_name, m
       await store.write(snapshotAt(day(n)));
     }
 
-    const keys = await objects.list('graph-corpus/v1/');
+    const keys = await objects.list('graph-corpus/v2/');
     const dated = keys.filter((key) => key !== LATEST_KEY).sort();
     expect(dated).toHaveLength(RETAINED_DATED_COPIES);
     expect(dated[0]).toContain('2026-10-04T03-00-00-000Z');
@@ -106,7 +107,7 @@ describe.each(stores)('graph corpus snapshot store over the %s store', (_name, m
 
     const written = await store.writeIfLatestIs(read?.version ?? null, snapshotAt(day(2)));
 
-    expect(written?.datedKey).toBe('graph-corpus/v1/2026-10-02T03-00-00-000Z.json');
+    expect(written?.datedKey).toBe('graph-corpus/v2/2026-10-02T03-00-00-000Z.json');
     expect(unwrap(parseGraphCorpusSnapshot((await store.readLatest()) ?? '')).downloadedAt).toBe(
       day(2),
     );
@@ -118,13 +119,13 @@ describe.each(stores)('graph corpus snapshot store over the %s store', (_name, m
     await store.write(snapshotAt(day(1)));
     const read = await store.readLatestVersioned();
     await store.write(snapshotAt(day(3)));
-    const keysBefore = await objects.list('graph-corpus/v1/');
+    const keysBefore = await objects.list('graph-corpus/v2/');
 
     expect(await store.writeIfLatestIs(read?.version ?? null, snapshotAt(day(2)))).toBeNull();
     expect(unwrap(parseGraphCorpusSnapshot((await store.readLatest()) ?? '')).downloadedAt).toBe(
       day(3),
     );
-    expect(await objects.list('graph-corpus/v1/')).toEqual(keysBefore);
+    expect(await objects.list('graph-corpus/v2/')).toEqual(keysBefore);
   });
 
   it('writes nothing when latest.json appeared after it was read as absent', async () => {
@@ -139,14 +140,14 @@ describe.each(stores)('graph corpus snapshot store over the %s store', (_name, m
 
   it('leaves keys outside the dated pattern alone when pruning', async () => {
     const objects = await makeStore();
-    await objects.put('graph-corpus/v1/notes.json', '{}');
-    await objects.put('graph-corpus/v2/latest.json', '{}');
+    await objects.put('graph-corpus/v2/notes.json', '{}');
+    await objects.put('graph-corpus/v1/latest.json', '{}');
     const store = createGraphCorpusSnapshotStore(objects);
     for (let n = 1; n <= RETAINED_DATED_COPIES + 1; n += 1) {
       await store.write(snapshotAt(day(n)));
     }
-    expect(await objects.get('graph-corpus/v1/notes.json')).toBe('{}');
-    expect(await objects.get('graph-corpus/v2/latest.json')).toBe('{}');
+    expect(await objects.get('graph-corpus/v2/notes.json')).toBe('{}');
+    expect(await objects.get('graph-corpus/v1/latest.json')).toBe('{}');
   });
 });
 
@@ -287,6 +288,14 @@ describe('parseGraphCorpusSnapshot corpus validation', () => {
     return node as Record<string, unknown>;
   };
 
+  const firstDefinition = (corpus: Corpus): Record<string, unknown> => {
+    const definition = (corpus['keywordDefinitions'] as Record<string, unknown>[])[0];
+    if (definition === undefined) {
+      throw new Error('fixture has no keyword definitions');
+    }
+    return definition;
+  };
+
   it('accepts a well-formed corpus and keeps it intact', () => {
     const result = parseGraphCorpusSnapshot(editedSnapshot(() => undefined));
     expect(unwrap(result).corpus).toEqual(fixtureCorpus);
@@ -368,6 +377,29 @@ describe('parseGraphCorpusSnapshot corpus validation', () => {
       'a corpus without unit lesson runs',
       (c: Corpus) => delete c['unitLessonRuns'],
       'unitLessonRuns',
+    ],
+    [
+      'a corpus without keyword definitions',
+      (c: Corpus) => delete c['keywordDefinitions'],
+      'keywordDefinitions',
+    ],
+    [
+      'a keyword definition naming a lesson that does not exist',
+      (c: Corpus) =>
+        (c['keywordDefinitions'] as { lessonIds: unknown[] }[])[0]?.lessonIds.push(
+          'lesson:missing',
+        ),
+      'lesson:missing',
+    ],
+    [
+      'a keyword definition naming a keyword that does not exist',
+      (c: Corpus) => (firstDefinition(c)['keywordId'] = 'keyword:missing'),
+      'keyword:missing',
+    ],
+    [
+      'a keyword definition with no lessons',
+      (c: Corpus) => (firstDefinition(c)['lessonIds'] = []),
+      'malformed keyword definition',
     ],
   ])('refuses %s', (_name, edit, message) => {
     const result = parseGraphCorpusSnapshot(editedSnapshot(edit));
