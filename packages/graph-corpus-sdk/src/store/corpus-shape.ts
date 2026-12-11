@@ -167,10 +167,12 @@ function unitLessonRunProblem(run: unknown, kinds: NodeKinds): string | undefine
 function keywordDefinitionProblem(entry: unknown, kinds: NodeKinds): string | undefined {
   if (
     !isRecord(entry) ||
+    typeof entry['keywordId'] !== 'string' ||
     typeof entry['term'] !== 'string' ||
     typeof entry['definition'] !== 'string' ||
     !Array.isArray(entry['lessonIds']) ||
-    entry['lessonIds'].length === 0
+    entry['lessonIds'].length === 0 ||
+    !entry['lessonIds'].every((lessonId) => typeof lessonId === 'string')
   ) {
     return `has a malformed keyword definition: ${JSON.stringify(entry)}`;
   }

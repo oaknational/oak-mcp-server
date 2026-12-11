@@ -401,6 +401,16 @@ describe('parseGraphCorpusSnapshot corpus validation', () => {
       (c: Corpus) => (firstDefinition(c)['lessonIds'] = []),
       'malformed keyword definition',
     ],
+    [
+      'a keyword definition whose keyword id is not a string',
+      (c: Corpus) => (firstDefinition(c)['keywordId'] = [firstDefinition(c)['keywordId']]),
+      'malformed keyword definition',
+    ],
+    [
+      'a keyword definition whose lesson ids are not strings',
+      (c: Corpus) => (firstDefinition(c)['lessonIds'] = [firstDefinition(c)['lessonIds']]),
+      'malformed keyword definition',
+    ],
   ])('refuses %s', (_name, edit, message) => {
     const result = parseGraphCorpusSnapshot(editedSnapshot(edit));
     expect(isOk(result)).toBe(false);
