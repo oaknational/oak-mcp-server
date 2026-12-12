@@ -4,10 +4,13 @@
  * @remarks
  * Extracts and deduplicates all `lessonKeywords` from lesson records,
  * tracking frequency, subject distribution, and first year of introduction.
- * Lessons are visited in deterministic `(lessonSlug, unitSlug)` order, so the
- * first-occurrence fields (`definition`, `displayTerm`) are independent of
- * bulk-file enumeration order (the readdir is unsorted; the graph-corpus
- * determinism contract requires order-independent extraction).
+ * Every definition a lesson wrote is kept in `definitions`, with the lessons
+ * that wrote it: Oak writes a definition per lesson, and one word can mean
+ * different things in different subjects. Lessons are visited in
+ * deterministic `(lessonSlug, unitSlug)` order, so the first-occurrence fields
+ * (`definition`, `displayTerm`) are independent of bulk-file enumeration order
+ * (the readdir is unsorted; the graph-corpus determinism contract requires
+ * order-independent extraction).
  *
  * @example
  * ```ts
@@ -22,20 +25,42 @@
 import type { Lesson } from '../../types/generated/bulk/index.js';
 
 /**
+ * One definition of a keyword as lessons wrote it, with the lessons that
+ * wrote it.
+ *
+ * @remarks
+ * Grouped by the exact term and definition text, trimmed and with runs of
+ * whitespace collapsed. Rewordings stay separate definitions: merging them
+ * would need a judgement the extractor does not make.
+ */
+export interface ExtractedKeywordDefinition {
+  /** The term as these lessons wrote it (trimmed, case preserved) */
+  readonly term: string;
+  /** The definition text these lessons wrote */
+  readonly definition: string;
+  /** The lessons that wrote this term and definition, sorted */
+  readonly lessonSlugs: readonly string[];
+}
+
+/**
  * Extracted keyword with metadata from vocabulary mining.
  *
  * @remarks
  * Keywords are deduplicated by normalised form (lowercase, trimmed).
- * The definition and display casing are taken from the first occurrence in
- * `(lessonSlug, unitSlug)` order.
+ * `definitions` keeps every definition lessons wrote. The single `definition`
+ * and the display casing are taken from the first occurrence in
+ * `(lessonSlug, unitSlug)` order; only the internal synonym miner and
+ * analysis report read `definition`, and no tool serves it.
  */
 export interface ExtractedKeyword {
   /** The vocabulary term (normalised: lowercase, trimmed) */
   readonly term: string;
   /** The term's first-occurrence casing (trimmed, case preserved) */
   readonly displayTerm: string;
-  /** Definition from first occurrence */
+  /** Definition from first occurrence, for the internal reports only */
   readonly definition: string;
+  /** Every definition lessons wrote, sorted by term then definition */
+  readonly definitions: readonly ExtractedKeywordDefinition[];
   /**
    * Number of keyword occurrences across all lesson records. Can exceed the
    * unique-lesson count when a lesson repeats a keyword or appears in
@@ -93,6 +118,42 @@ interface KeywordAccumulator {
   subjects: Set<string>;
   firstYear: number;
   lessonSlugs: Set<string>;
+  /** Keyed by term and definition text, see {@link definitionKey}. */
+  definitions: Map<string, { term: string; definition: string; lessonSlugs: Set<string> }>;
+}
+
+/** Trims a text and collapses its runs of whitespace to one space. */
+function tidyText(text: string): string {
+  return text.trim().replace(/\s+/g, ' ');
+}
+
+/** The grouping key for one definition: the exact tidied term and text. */
+function definitionKey(term: string, definition: string): string {
+  return JSON.stringify([term, definition]);
+}
+
+/**
+ * Records the definition this lesson wrote. A blank definition records
+ * nothing: there is no text to serve.
+ */
+function recordDefinition(
+  acc: KeywordAccumulator,
+  lesson: Lesson,
+  rawTerm: string,
+  rawDefinition: string,
+): void {
+  const term = tidyText(rawTerm);
+  const definition = tidyText(rawDefinition);
+  if (definition === '') {
+    return;
+  }
+  const key = definitionKey(term, definition);
+  const existing = acc.definitions.get(key);
+  if (existing) {
+    existing.lessonSlugs.add(lesson.lessonSlug);
+  } else {
+    acc.definitions.set(key, { term, definition, lessonSlugs: new Set([lesson.lessonSlug]) });
+  }
 }
 
 /**
@@ -121,6 +182,7 @@ function createAccumulator(
     subjects: new Set([lesson.subjectSlug]),
     firstYear: lessonYear,
     lessonSlugs: new Set([lesson.lessonSlug]),
+    definitions: new Map(),
   };
 }
 
@@ -132,6 +194,13 @@ function accumulatorToKeyword(term: string, acc: KeywordAccumulator): ExtractedK
     term,
     displayTerm: acc.displayTerm,
     definition: acc.definition,
+    definitions: [...acc.definitions.values()]
+      .map((entry): ExtractedKeywordDefinition => ({
+        term: entry.term,
+        definition: entry.definition,
+        lessonSlugs: [...entry.lessonSlugs].sort((a, b) => a.localeCompare(b)),
+      }))
+      .sort((a, b) => a.term.localeCompare(b.term) || a.definition.localeCompare(b.definition)),
     frequency: acc.frequency,
     subjects: [...acc.subjects].sort((a, b) => a.localeCompare(b)),
     firstYear: acc.firstYear,
@@ -174,15 +243,15 @@ function processLessonKeywords(
   for (const kw of lesson.lessonKeywords) {
     const normalised = normaliseKeyword(kw.keyword);
     const existing = keywordMap.get(normalised);
+    const acc =
+      existing ?? createAccumulator(lesson, kw.keyword.trim(), kw.description, lessonYear);
 
     if (existing) {
       updateAccumulator(existing, lesson, lessonYear);
     } else {
-      keywordMap.set(
-        normalised,
-        createAccumulator(lesson, kw.keyword.trim(), kw.description, lessonYear),
-      );
+      keywordMap.set(normalised, acc);
     }
+    recordDefinition(acc, lesson, kw.keyword, kw.description);
   }
 }
 

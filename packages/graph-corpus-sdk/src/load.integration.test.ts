@@ -15,6 +15,7 @@ function snapshotText(downloadedAt: string): string {
     edges: [],
     sequences: [],
     unitLessonRuns: [],
+    keywordDefinitions: [],
   } as unknown as GraphCorpus;
   const snapshot: GraphCorpusSnapshot = {
     schemaVersion: GRAPH_CORPUS_SCHEMA_VERSION,

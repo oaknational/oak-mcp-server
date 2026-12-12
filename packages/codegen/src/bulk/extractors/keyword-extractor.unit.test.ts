@@ -285,6 +285,79 @@ describe('extractKeywords', () => {
     expect(forward[0].displayTerm).toBe('Energy');
   });
 
+  it('keeps every definition lessons wrote, each with the lessons that wrote it', () => {
+    const lessons: readonly Lesson[] = [
+      createLesson({
+        lessonSlug: 'global-distribution-of-earthquakes',
+        subjectSlug: 'geography',
+        keyStageSlug: 'ks4',
+        lessonKeywords: [
+          {
+            keyword: 'magnitude',
+            description: 'a measure of the energy released by an earthquake',
+          },
+        ],
+      }),
+      createLesson({
+        lessonSlug: 'placing-a-zero',
+        lessonKeywords: [
+          {
+            keyword: 'Magnitude',
+            description: 'The magnitude of a number is its distance from zero.',
+          },
+        ],
+      }),
+      createLesson({
+        lessonSlug: 'removing-the-zero',
+        lessonKeywords: [
+          {
+            keyword: ' Magnitude ',
+            description: 'The magnitude of a number   is its distance from zero. ',
+          },
+        ],
+      }),
+    ];
+
+    const [magnitude] = extractKeywords(lessons);
+
+    expect(magnitude?.definitions).toEqual([
+      {
+        term: 'magnitude',
+        definition: 'a measure of the energy released by an earthquake',
+        lessonSlugs: ['global-distribution-of-earthquakes'],
+      },
+      {
+        term: 'Magnitude',
+        definition: 'The magnitude of a number is its distance from zero.',
+        lessonSlugs: ['placing-a-zero', 'removing-the-zero'],
+      },
+    ]);
+  });
+
+  it('records each lesson once per definition when the lesson sits in several units', () => {
+    const keyword = { keyword: 'fraction', description: 'Part of a whole' };
+    const lessons: readonly Lesson[] = [
+      createLesson({ lessonSlug: 'shared', unitSlug: 'unit-a', lessonKeywords: [keyword] }),
+      createLesson({ lessonSlug: 'shared', unitSlug: 'unit-b', lessonKeywords: [keyword] }),
+    ];
+
+    const [fraction] = extractKeywords(lessons);
+
+    expect(fraction?.definitions).toEqual([
+      { term: 'fraction', definition: 'Part of a whole', lessonSlugs: ['shared'] },
+    ]);
+  });
+
+  it('records no definition for a blank description', () => {
+    const lessons: readonly Lesson[] = [
+      createLesson({ lessonKeywords: [{ keyword: 'fraction', description: '   ' }] }),
+    ];
+
+    const [fraction] = extractKeywords(lessons);
+
+    expect(fraction?.definitions).toEqual([]);
+  });
+
   it('returns empty array for lessons with no keywords', () => {
     const lessons: readonly Lesson[] = [
       createLesson({

@@ -23,7 +23,6 @@ const NODE_FIELDS: Readonly<Record<NodeKind, Readonly<Record<string, FieldType>>
   misconception: { misconception: 'string', response: 'string' },
   keyword: {
     term: 'string',
-    description: 'string',
     frequency: 'number',
     firstYear: 'number',
     subjects: 'string[]',
@@ -165,6 +164,31 @@ function unitLessonRunProblem(run: unknown, kinds: NodeKinds): string | undefine
   return undefined;
 }
 
+function keywordDefinitionProblem(entry: unknown, kinds: NodeKinds): string | undefined {
+  if (
+    !isRecord(entry) ||
+    typeof entry['keywordId'] !== 'string' ||
+    typeof entry['term'] !== 'string' ||
+    typeof entry['definition'] !== 'string' ||
+    !Array.isArray(entry['lessonIds']) ||
+    entry['lessonIds'].length === 0 ||
+    !entry['lessonIds'].every((lessonId) => typeof lessonId === 'string')
+  ) {
+    return `has a malformed keyword definition: ${JSON.stringify(entry)}`;
+  }
+  const ids: readonly (readonly [unknown, NodeKind])[] = [
+    [entry['keywordId'], 'keyword'],
+    ...entry['lessonIds'].map((lessonId): readonly [unknown, NodeKind] => [lessonId, 'lesson']),
+  ];
+  for (const [id, kind] of ids) {
+    const problem = referenceProblem(id, kind, 'a keyword definition', kinds);
+    if (problem !== undefined) {
+      return problem;
+    }
+  }
+  return undefined;
+}
+
 function firstProblem(
   section: unknown,
   name: string,
@@ -204,6 +228,9 @@ export function parseGraphCorpus(value: unknown): Result<GraphCorpus, string> {
     firstProblem(value['sequences'], 'sequences', (sequence) => sequenceProblem(sequence, kinds)) ??
     firstProblem(value['unitLessonRuns'], 'unitLessonRuns', (run) =>
       unitLessonRunProblem(run, kinds),
+    ) ??
+    firstProblem(value['keywordDefinitions'], 'keywordDefinitions', (entry) =>
+      keywordDefinitionProblem(entry, kinds),
     );
   return problem === undefined ? ok(value as unknown as GraphCorpus) : err(problem);
 }

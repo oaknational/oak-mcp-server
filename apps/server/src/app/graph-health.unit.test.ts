@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { GRAPH_CORPUS_SCHEMA_VERSION } from '@oaknational/graph-corpus-sdk/store';
+
 import { createGraphHealthReader } from './graph-health.js';
 
 const FIRST_GENERATED_AT = '2026-12-09T10:47:07.366Z';
@@ -9,7 +11,7 @@ const SIX_MINUTES_MS = 6 * 60 * 1000;
 
 function snapshotText(generatedAt: string): string {
   return JSON.stringify({
-    schemaVersion: 1,
+    schemaVersion: GRAPH_CORPUS_SCHEMA_VERSION,
     downloadedAt: generatedAt,
     generatedAt,
     corpus: {
@@ -17,6 +19,7 @@ function snapshotText(generatedAt: string): string {
       edges: [],
       sequences: [],
       unitLessonRuns: [],
+      keywordDefinitions: [],
       stats: { totalNodes: 0, totalEdges: 0 },
     },
   });
