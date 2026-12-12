@@ -223,14 +223,14 @@ function keywordNodes(): readonly GraphCorpusKeywordNode[] {
 
 /**
  * The definition a fixture lesson writes for a term. Science lessons give
- * "numeral" a meaning of their own, and two maths lessons reword "fraction",
+ * "numeral" a meaning of their own, and three maths lessons reword "fraction",
  * so the keyword view has cross-subject and same-subject variety to scope.
  */
 function definitionOf(lessonSlug: string, term: string): string {
   if (term === 'numeral' && /^lesson-s\d/.test(lessonSlug)) {
     return 'Invented science definition of numeral.';
   }
-  if (term === 'fraction' && (lessonSlug === 'lesson-a-3' || lessonSlug === 'lesson-b-1')) {
+  if (term === 'fraction' && lessonSlug.startsWith('lesson-a-')) {
     return 'Invented rewording of fraction.';
   }
   return `Invented definition of ${term}.`;

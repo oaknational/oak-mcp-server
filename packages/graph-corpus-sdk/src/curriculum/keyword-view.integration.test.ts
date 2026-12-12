@@ -218,8 +218,9 @@ describe('keyword view — bounded anchored frequency-ranked retrieval', () => {
       'fraction missing from scope',
     );
     expect(fraction.definitions).toStrictEqual([
-      { term: 'fraction', definition: 'Invented definition of fraction.', lessonCount: 2 },
-      { term: 'fraction', definition: 'Invented rewording of fraction.', lessonCount: 2 },
+      // Most-written first, even though it sorts later by text.
+      { term: 'fraction', definition: 'Invented rewording of fraction.', lessonCount: 3 },
+      { term: 'fraction', definition: 'Invented definition of fraction.', lessonCount: 1 },
     ]);
     for (const entry of unwrapOk(result).keywords) {
       // Each fixture lesson writes one definition per keyword, so the counts
