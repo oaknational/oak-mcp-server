@@ -258,6 +258,19 @@ describe.skipIf(!hasGitleaks && !process.env.CI)('pre-push secret scan', () => {
       expect(push()).toBe(1);
     });
 
+    it('scans a new branch whose commits are not on any remote head', () => {
+      execFileSync('git', ['-C', remote, 'branch', '-q', '-D', 'topic']);
+      git('push', '-q', 'origin', 'main');
+      const { status, stdout, stderr } = spawnSync('sh', ['.husky/pre-push', 'origin', remote], {
+        cwd: repo,
+        input: `refs/heads/again ${git('rev-parse', 'HEAD')} refs/heads/again ${NULL_SHA}\n`,
+        encoding: 'utf8',
+      });
+      expect(stdout + stderr).not.toContain('bad revision');
+      expect(stdout).toContain('RuleID');
+      expect(status).toBe(1);
+    });
+
     it('skips commits the remote still holds', () => {
       expect(push()).toBe(0);
     });
