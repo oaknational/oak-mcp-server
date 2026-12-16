@@ -106,7 +106,7 @@ describe('createHttpObservability', () => {
     expect(sdk.captureMessage).not.toHaveBeenCalled();
     expect(sdk.captureException).not.toHaveBeenCalled();
 
-    const logger = result.value.createLogger({ name: 'test-http' });
+    const logger = result.value.createLogger();
     logger.info('off-mode-log', { path: '/mcp' });
 
     expect(stdout.events).toHaveLength(1);
@@ -116,12 +116,50 @@ describe('createHttpObservability', () => {
       Body: 'off-mode-log',
       Attributes: { path: '/mcp' },
       Resource: {
-        'service.name': 'test-http',
+        'service.name': 'oak-mcp-server',
         'service.version': '1.2.3-test',
         'deployment.environment': 'development',
       },
     });
     expect(event?.line).toBe(`${JSON.stringify(event?.otelRecord)}\n`);
+  });
+
+  it("names this repository's server in the Sentry service tag and every log resource", () => {
+    const sdk = createFakeSentrySdk();
+    const stdout = createCapturingStdoutSink();
+    const runtimeConfig = expectRuntimeConfig(
+      baseEnv({
+        DANGEROUSLY_DISABLE_AUTH: 'true',
+        SENTRY_MODE: 'sentry',
+        SENTRY_DSN: 'https://key@localhost/123',
+        SENTRY_RELEASE_OVERRIDE: 'release-123',
+        SENTRY_TRACES_SAMPLE_RATE: '1',
+      }),
+    );
+    const result = createHttpObservability(runtimeConfig, {
+      sentrySdk: sdk,
+      stdoutSink: stdout.sink,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+
+    expect(result.value.service).toBe('oak-mcp-server');
+    result.value.createLogger({ name: 'bootstrap' }).info('live-mode-log');
+    result.value.captureHandledError(new Error('handled'));
+
+    expect(stdout.events[0]?.otelRecord).toMatchObject({
+      Attributes: { 'logger.name': 'bootstrap' },
+      Resource: { 'service.name': 'oak-mcp-server' },
+    });
+    expect(sdk.captureException).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        tags: expect.objectContaining({ service: 'oak-mcp-server' }),
+      }),
+    );
   });
 
   it('propagates validated production-main env into live Sentry release identity', () => {

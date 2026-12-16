@@ -29,6 +29,7 @@ import type { HttpObservability } from '../observability/http-observability.js';
 import type { McpServerFactory } from '../mcp-request-context.js';
 import { OAK_SERVER_BRANDING } from '../server-branding.js';
 import { addHealthEndpoints } from './health-endpoints.js';
+import { hostingWaitUntil } from '../compose-product-analytics-runtime.js';
 import { createCurriculumGraph, createGraphCorpusLoader } from '@oaknational/graph-corpus-sdk/load';
 import {
   createGraphHealthReader,
@@ -90,6 +91,7 @@ function mountGraphAndHealthRoutes(app: Express, options: CoreEndpointOptions, l
     options.readGraphHealth ??
     createGraphHealthReader({
       readLatest: () => store.readLatest(),
+      waitUntil: hostingWaitUntil,
       onBecameStale: (health) => {
         observability.captureHandledError(new Error('graph snapshot is stale'), {
           boundary: 'healthz_graph',
