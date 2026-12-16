@@ -30,6 +30,11 @@ interface CorrelationIdCarrier {
 type HttpLoggingResponse = Response<unknown, HttpLoggingLocals>;
 
 export interface HttpLoggerOptions {
+  /**
+   * `createHttpLogger` uses this as the resource `service.name`. The
+   * observability `createLogger` instead records it as the `logger.name`
+   * attribute and sets `service.name` itself.
+   */
   readonly name?: string;
   readonly context?: LogContextInput;
   readonly additionalSinks?: readonly LogSink[];
@@ -63,7 +68,7 @@ function resolveLoggerOptions(options?: HttpLoggerOptions): {
   readonly stdoutSink: LogSink | undefined;
 } {
   const {
-    name = 'streamable-http',
+    name = 'oak-mcp-server',
     context = {},
     additionalSinks = [],
     getActiveSpanContext = getActiveSpanContextSnapshot,
