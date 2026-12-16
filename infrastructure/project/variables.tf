@@ -78,3 +78,52 @@ variable "TEST_ERROR_SECRET_PREVIEW" {
   sensitive   = true
   default     = null
 }
+
+variable "CLERK_SECRET_KEY_PRODUCTION" {
+  description = "Production Clerk secret key."
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+variable "OAK_API_KEY_PRODUCTION" {
+  description = "Oak Curriculum API key for production."
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+variable "ELASTICSEARCH_API_KEY_PRODUCTION" {
+  description = "API key for the production search index."
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+variable "SENTRY_AUTH_TOKEN_PRODUCTION" {
+  description = "Sentry auth token the production build uses to upload source maps."
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+variable "POSTHOG_PROJECT_API_KEY_PRODUCTION" {
+  description = "PostHog project key for the production project."
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+variable "POSTHOG_PSEUDONYM_KEYRING_PRODUCTION" {
+  description = "Production PostHog pseudonym keyring, as a JSON array. Whether it reuses OOCE's keyring or starts fresh is still open."
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+variable "CRON_SECRET_PRODUCTION" {
+  description = "Bearer secret for /api/cron/refresh-graph in production. Without it the server does not mount the cron route."
+  type        = string
+  sensitive   = true
+  default     = null
+}

@@ -42,7 +42,16 @@ locals {
 
   sensitive_env_vars = {
     shared = {}
-    prod   = {}
+    # No TEST_ERROR_SECRET: the server refuses to start with it in production.
+    prod = {
+      CLERK_SECRET_KEY          = var.CLERK_SECRET_KEY_PRODUCTION
+      OAK_API_KEY               = var.OAK_API_KEY_PRODUCTION
+      ELASTICSEARCH_API_KEY     = var.ELASTICSEARCH_API_KEY_PRODUCTION
+      SENTRY_AUTH_TOKEN         = var.SENTRY_AUTH_TOKEN_PRODUCTION
+      POSTHOG_PROJECT_API_KEY   = var.POSTHOG_PROJECT_API_KEY_PRODUCTION
+      POSTHOG_PSEUDONYM_KEYRING = var.POSTHOG_PSEUDONYM_KEYRING_PRODUCTION
+      CRON_SECRET               = var.CRON_SECRET_PRODUCTION
+    }
     preview = {
       CLERK_SECRET_KEY          = var.CLERK_SECRET_KEY_PREVIEW
       OAK_API_KEY               = var.OAK_API_KEY_PREVIEW
@@ -54,6 +63,11 @@ locals {
       TEST_ERROR_SECRET         = var.TEST_ERROR_SECRET_PREVIEW
     }
   }
+
+  # Whether a secret is set reveals nothing about its value.
+  unset_production_secrets = [
+    for key, value in local.sensitive_env_vars.prod : key if nonsensitive(value == null)
+  ]
 
   sensitive_vars = flatten([
     for group, target in local.env_groups : [
