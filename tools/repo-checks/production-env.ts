@@ -90,7 +90,7 @@ export function requiredProductionVariables(sinks: readonly string[]): string[] 
 export function declaredProductionVariables(terraformDir: string): string[] {
   const names = new Set<string>();
   for (const file of globSync('*.tf', { cwd: terraformDir })) {
-    const source = readFileSync(join(terraformDir, file), 'utf8');
+    const source = withoutComments(readFileSync(join(terraformDir, file), 'utf8'));
     for (const opening of source.matchAll(/\b(\w+)\s*=\s*\{/g)) {
       if (!PRODUCTION_GROUPS.has(opening[1] ?? '')) {
         continue;
@@ -105,6 +105,13 @@ export function declaredProductionVariables(terraformDir: string): string[] {
   return [...names].sort();
 }
 
+/** Matches a string literal first, so comment markers inside one survive. */
+const STRING_OR_COMMENT = /"(?:\\.|[^"\\\n])*"|\/\*[\s\S]*?\*\/|(?:#|\/\/)[^\n]*/g;
+
+function withoutComments(source: string): string {
+  return source.replaceAll(STRING_OR_COMMENT, (match) => (match.startsWith('"') ? match : ''));
+}
+
 function mapBody(source: string, start: number): string {
   let depth = 1;
   for (let index = start; index < source.length; index += 1) {
@@ -114,6 +121,21 @@ function mapBody(source: string, start: number): string {
     }
   }
   return source.slice(start);
+}
+
+/**
+ * Compares what production lacks with the gaps the test exempts. A variable
+ * missing but not exempt is unexpected. An exempt gap no longer missing is
+ * closed and comes off the list.
+ */
+export function compareWithKnownGaps(
+  missing: readonly string[],
+  knownGaps: readonly string[],
+): { unexpected: string[]; closed: string[] } {
+  return {
+    unexpected: missing.filter((name) => !knownGaps.includes(name)),
+    closed: knownGaps.filter((name) => !missing.includes(name)),
+  };
 }
 
 export function missingProductionVariables(
