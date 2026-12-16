@@ -136,6 +136,13 @@ describe('generateGraphCorpusData', () => {
     term: 'denominator',
     displayTerm: 'Denominator',
     definition: 'The number below the line in a fraction.',
+    definitions: [
+      {
+        term: 'Denominator',
+        definition: 'The number below the line in a fraction.',
+        lessonSlugs: ['comparing-fractions'],
+      },
+    ],
     frequency: 1,
     subjects: ['maths'],
     firstYear: 3,

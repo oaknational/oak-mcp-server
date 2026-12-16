@@ -159,6 +159,13 @@ describe('generateGraphCorpusData — G2 stability contract', () => {
         term: 'denominator',
         displayTerm: 'Denominator',
         definition: 'The number below the line in a fraction.',
+        definitions: [
+          {
+            term: 'Denominator',
+            definition: 'The number below the line in a fraction.',
+            lessonSlugs: ['comparing-fractions'],
+          },
+        ],
         frequency: 1,
         subjects: ['maths'],
         firstYear: 3,
@@ -168,6 +175,13 @@ describe('generateGraphCorpusData — G2 stability contract', () => {
         term: 'numerator',
         displayTerm: 'Numerator',
         definition: 'The number above the line in a fraction.',
+        definitions: [
+          {
+            term: 'Numerator',
+            definition: 'The number above the line in a fraction.',
+            lessonSlugs: ['adding-fractions'],
+          },
+        ],
         frequency: 1,
         subjects: ['maths'],
         firstYear: 3,

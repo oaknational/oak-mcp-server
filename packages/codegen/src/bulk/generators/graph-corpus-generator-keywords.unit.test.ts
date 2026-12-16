@@ -47,6 +47,13 @@ const baseKeyword: ExtractedKeyword = {
   term: 'denominator',
   displayTerm: 'Denominator',
   definition: 'The number below the line in a fraction.',
+  definitions: [
+    {
+      term: 'Denominator',
+      definition: 'The number below the line in a fraction.',
+      lessonSlugs: ['comparing-fractions'],
+    },
+  ],
   frequency: 1,
   subjects: ['maths'],
   firstYear: 3,
@@ -67,11 +74,59 @@ describe('generateGraphCorpusData — keyword kind and lesson→keyword placemen
       kind: 'keyword',
       id: 'keyword:denominator',
       term: 'Denominator',
-      description: 'The number below the line in a fraction.',
       frequency: 1,
       firstYear: 3,
       subjects: ['maths'],
     });
+  });
+
+  it("emits each lesson's own definition in keywordDefinitions, with the lessons that wrote it", () => {
+    const geography: ExtractedLesson = {
+      ...baseLesson,
+      lessonSlug: 'global-distribution-of-earthquakes',
+      lessonTitle: 'Global distribution of earthquakes',
+      subject: 'geography',
+      keyStage: 'ks4',
+    };
+    const magnitude: ExtractedKeyword = {
+      ...baseKeyword,
+      term: 'magnitude',
+      displayTerm: 'magnitude',
+      definition: 'a measure of the energy released by an earthquake',
+      definitions: [
+        {
+          term: 'magnitude',
+          definition: 'a measure of the energy released by an earthquake',
+          lessonSlugs: ['global-distribution-of-earthquakes'],
+        },
+        {
+          term: 'Magnitude',
+          definition: 'The magnitude of a number is its distance from zero.',
+          lessonSlugs: ['comparing-fractions'],
+        },
+      ],
+      subjects: ['geography', 'maths'],
+      lessonSlugs: ['comparing-fractions', 'global-distribution-of-earthquakes'],
+    };
+
+    const result = generateGraphCorpusData(
+      makeInput({ lessons: [baseLesson, geography], keywords: [magnitude] }),
+    );
+
+    expect(result.keywordDefinitions).toEqual([
+      {
+        keywordId: 'keyword:magnitude',
+        term: 'magnitude',
+        definition: 'a measure of the energy released by an earthquake',
+        lessonIds: ['lesson:global-distribution-of-earthquakes'],
+      },
+      {
+        keywordId: 'keyword:magnitude',
+        term: 'Magnitude',
+        definition: 'The magnitude of a number is its distance from zero.',
+        lessonIds: ['lesson:comparing-fractions'],
+      },
+    ]);
   });
 
   it('links each placing lesson to the keyword with a containsKeyword edge', () => {
@@ -97,6 +152,7 @@ describe('generateGraphCorpusData — keyword kind and lesson→keyword placemen
 
     expect(result.nodes.filter((n) => n.kind === 'keyword')).toHaveLength(1);
     expect(result.edges.filter((e) => e.type === 'containsKeyword')).toHaveLength(0);
+    expect(result.keywordDefinitions).toEqual([]);
     expect(result.droppedEdges).toHaveLength(1);
     expect(result.droppedEdges[0]).toMatchObject({
       source: 'lesson:no-such-lesson',

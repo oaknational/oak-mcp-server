@@ -39,7 +39,11 @@
  * @see ADR-086 for the export pattern; ADR-031 for generation-time extraction.
  */
 import { assembleEdges } from './graph-corpus-edge-assembly.js';
-import { buildKeywordNodes, type KeywordBuild } from './graph-corpus-keyword-nodes.js';
+import {
+  buildKeywordDefinitions,
+  buildKeywordNodes,
+  type KeywordBuild,
+} from './graph-corpus-keyword-nodes.js';
 import {
   buildMisconceptionNodes,
   type MisconceptionBuild,
@@ -49,6 +53,7 @@ import { buildSequences, type SequenceBuild } from './graph-corpus-sequences.js'
 import { buildUnitLessonRuns, type UnitLessonRunBuild } from './graph-corpus-unit-lesson-runs.js';
 import type {
   GraphCorpus,
+  GraphCorpusKeywordDefinition,
   GraphCorpusDroppedEdge,
   GraphCorpusEdge,
   GraphCorpusEdgeType,
@@ -67,6 +72,7 @@ export type {
   GraphCorpusLessonNode,
   GraphCorpusMisconceptionNode,
   GraphCorpusKeywordNode,
+  GraphCorpusKeywordDefinition,
   GraphCorpusEdge,
   GraphCorpusEdgeType,
   GraphCorpusNodeId,
@@ -105,6 +111,7 @@ interface CorpusAssembly {
   readonly keywordBuild: KeywordBuild;
   readonly sequenceBuild: SequenceBuild;
   readonly unitLessonRunBuild: UnitLessonRunBuild;
+  readonly keywordDefinitions: readonly GraphCorpusKeywordDefinition[];
   readonly nodes: readonly GraphCorpusNode[];
   readonly edges: readonly GraphCorpusEdge[];
   readonly droppedEdges: readonly GraphCorpusDroppedEdge[];
@@ -139,6 +146,9 @@ function assembleCorpus(input: GraphCorpusInput): CorpusAssembly {
     // Built FROM the edge set, so a run's membership is the edge set's by
     // construction; `unitLessons` supplies order only.
     unitLessonRunBuild: buildUnitLessonRuns(edges, unitLessons),
+    // Built FROM the edge set for the same reason: every lesson a definition
+    // names has its `containsKeyword` edge.
+    keywordDefinitions: buildKeywordDefinitions(edges, keywords),
     nodes: [
       ...unitNodes,
       ...threadNodes,
@@ -199,7 +209,7 @@ function buildStats(assembly: CorpusAssembly): GraphCorpusStats {
 export function generateGraphCorpusData(input: GraphCorpusInput): GraphCorpus {
   const assembly = assembleCorpus(input);
   return {
-    version: '1.5.0',
+    version: '2.0.0',
     generatedAt: new Date().toISOString(),
     sourceVersion: input.sourceVersion,
     stats: buildStats(assembly),
@@ -207,6 +217,7 @@ export function generateGraphCorpusData(input: GraphCorpusInput): GraphCorpus {
     edges: assembly.edges,
     sequences: assembly.sequenceBuild.sequences,
     unitLessonRuns: assembly.unitLessonRunBuild.runs,
+    keywordDefinitions: assembly.keywordDefinitions,
     droppedEdges: assembly.droppedEdges,
     droppedDuplicates: assembly.misconceptionBuild.droppedDuplicates,
     seeAlso:
@@ -215,6 +226,7 @@ export function generateGraphCorpusData(input: GraphCorpusInput): GraphCorpus {
       'thread→unit→lesson→misconception chain; use the thread-progressions view ' +
       '(sequences) for ordered learning paths; read unitLessonRuns for a unit’s ' +
       'lessons in Oak’s authored teaching order; use the keyword view for bounded ' +
-      'frequency-ranked vocabulary anchored to lessons.',
+      'frequency-ranked vocabulary anchored to lessons; read keywordDefinitions for ' +
+      'each definition a keyword’s lessons wrote.',
   };
 }

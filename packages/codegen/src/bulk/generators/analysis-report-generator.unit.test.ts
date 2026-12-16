@@ -26,6 +26,7 @@ function createTestExtractedData(overrides: Partial<ExtractedData> = {}): Extrac
         subjects: ['science'],
         firstYear: 3,
         lessonSlugs: ['lesson-1', 'lesson-2'],
+        definitions: [],
       },
       {
         term: 'fraction',
@@ -35,6 +36,7 @@ function createTestExtractedData(overrides: Partial<ExtractedData> = {}): Extrac
         subjects: ['maths', 'science'],
         firstYear: 2,
         lessonSlugs: ['lesson-3', 'lesson-4', 'lesson-5'],
+        definitions: [],
       },
       {
         term: 'equation',
@@ -44,6 +46,7 @@ function createTestExtractedData(overrides: Partial<ExtractedData> = {}): Extrac
         subjects: ['maths'],
         firstYear: 4,
         lessonSlugs: ['lesson-6'],
+        definitions: [],
       },
     ],
     misconceptions: [

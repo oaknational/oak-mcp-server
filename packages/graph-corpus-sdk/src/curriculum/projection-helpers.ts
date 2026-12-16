@@ -19,7 +19,7 @@ import type {
 /** The corpus sections the curriculum views read. */
 export type CurriculumGraphCorpus = Pick<
   GraphCorpus,
-  'nodes' | 'edges' | 'sequences' | 'unitLessonRuns'
+  'nodes' | 'edges' | 'sequences' | 'unitLessonRuns' | 'keywordDefinitions'
 >;
 
 /** Looks up a known node, failing loudly if the corpus integrity invariant is breached. */

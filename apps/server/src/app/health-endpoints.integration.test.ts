@@ -1,6 +1,7 @@
 import { request } from '../test-helpers/loopback-request.js';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import express, { type Express } from 'express';
+import { GRAPH_CORPUS_SCHEMA_VERSION } from '@oaknational/graph-corpus-sdk/store';
 
 import { createApp } from '../application.js';
 import { getScratchStaticRoot } from '../test-helpers/static-root-fixture.js';
@@ -149,7 +150,7 @@ describe('graph field on /healthz', () => {
 
   function snapshotText(generatedAt: string): string {
     return JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: GRAPH_CORPUS_SCHEMA_VERSION,
       downloadedAt: '2026-11-08T00:00:00.000Z',
       generatedAt,
       corpus: {
@@ -157,6 +158,7 @@ describe('graph field on /healthz', () => {
         edges: [],
         sequences: [],
         unitLessonRuns: [],
+        keywordDefinitions: [],
         stats: { totalNodes: 0, totalEdges: 0 },
       },
     });

@@ -4,7 +4,7 @@
  *
  * The tool is a thin parse-and-dispatch over the keyword view in
  * `@oaknational/graph-corpus-sdk/curriculum` — the view owns the retrieval
- * semantics (in-scope placement ranking, decoration windowing, limit
+ * semantics (in-scope placement ranking, in-scope definitions, limit
  * validation, narrowing); this module owns only the MCP boundary: input
  * validation (`subject` + `keyStage` required together) and the response
  * envelope. There is no whole-corpus path: every call is anchored and
@@ -28,7 +28,6 @@ import { z } from 'zod';
 import { err, ok, type Result } from '@oaknational/result';
 import {
   DEFAULT_KEYWORD_LIMIT,
-  KEYWORD_LESSON_DECORATION_LIMIT,
   MAX_KEYWORD_LIMIT,
   type CurriculumGraphViews,
   type KeywordSubgraph,
@@ -92,20 +91,22 @@ const KEYWORD_GRAPH_TOOL_TITLE = 'Oak Curriculum Keyword Graph';
 /** Tool definition for the anchored get-keyword-graph. */
 export const GET_KEYWORD_GRAPH_TOOL_DEF = {
   title: KEYWORD_GRAPH_TOOL_TITLE,
-  description: `Returns the key vocabulary for one teaching context: a bounded, frequency-ranked page of curriculum keywords, each decorated with its in-scope placing lessons.
+  description: `Returns the key vocabulary for one teaching context: a bounded, frequency-ranked page of curriculum keywords, each with the definitions its in-scope lessons wrote.
 
-Every call is anchored by subject + keyStage (both required — corpus keys, e.g. "maths" + "ks2"), narrowable by unitSlugs and/or lessonSlugs. Ranking is by in-scope placement count (how many anchor-matching lessons place the keyword), descending — vocabulary frequent elsewhere in the curriculum never outranks locally relevant vocabulary. Results are bounded top-N (default ${String(DEFAULT_KEYWORD_LIMIT)}, max ${String(MAX_KEYWORD_LIMIT)}) with honest totals (totalMatchingKeywords, hasMore); each entry carries the keyword node (term, description, global frequency = unique placing lessons corpus-wide, coarse firstYear at key-stage granularity: ks1→1, ks2→3, ks3→7, ks4→10) plus up to ${String(KEYWORD_LESSON_DECORATION_LIMIT)} in-scope placing lessons (hasMoreLessons marks the cut) — richness arrives by edge traversal on the curriculum graph, never a flat dump.
+Every call is anchored by subject + keyStage (both required — corpus keys, e.g. "maths" + "ks2"), narrowable by unitSlugs and/or lessonSlugs. Ranking is by in-scope placement count (how many anchor-matching lessons place the keyword), descending — vocabulary frequent elsewhere in the curriculum never outranks locally relevant vocabulary. Results are bounded top-N (default ${String(DEFAULT_KEYWORD_LIMIT)}, max ${String(MAX_KEYWORD_LIMIT)}) with honest totals (totalMatchingKeywords, hasMore); each entry carries the keyword node (term, global frequency = unique placing lessons corpus-wide, coarse firstYear at key-stage granularity: ks1→1, ks2→3, ks3→7, ks4→10), scopedLessonCount, and definitions: every definition written by an in-scope lesson, each with lessonCount (how many in-scope lessons wrote it), most-written first.
+
+Oak writes a definition per lesson, and one word can mean different things in different subjects. Definitions never come from outside the scope, so a broad scope can carry several wordings of one keyword, and rewordings are listed separately. Narrow with lessonSlugs to get one lesson's own definition.
 
 Data is a point-in-time snapshot of the published curriculum (bulk export), not the live API; coverage can lag live content, materially at KS4 while subjects restructure.
 
-When to prefer which keywords tool: get-keywords returns the LIVE keyword set for a key stage + subject — fresh, authoritative at KS4, alphabetical, unranked, and paginated (its description carries the paging guidance; the complete set takes limit: 300 plus offset walking). This tool returns a bounded frequency-ranked subset with lesson connections — token-economical, best for "the most relevant vocabulary for this teaching context" and for navigating from keywords into lessons, units, and the wider curriculum graph.
+When to prefer which keywords tool: get-keywords returns the LIVE keyword set for a key stage + subject — fresh, authoritative at KS4, alphabetical, unranked, and paginated (its description carries the paging guidance; the complete set takes limit: 300 plus offset walking). This tool returns a bounded frequency-ranked subset with the definitions the teaching context's own lessons wrote — token-economical, best for "the most relevant vocabulary for this teaching context".
 
 Slugs are corpus keys — resolve them first with search, fetch, or browse-curriculum. Unknown unitSlugs/lessonSlugs are reported in the result's unknown-anchor fields, not errored; an unknown subject or keyStage returns a well-formed empty result.
 
 Use this to answer questions like:
 - "What vocabulary should I emphasise teaching maths at KS2?" (subject + keyStage)
 - "Which keywords matter most in this unit?" (narrow with unitSlugs)
-- "What terms does this lesson rely on?" (narrow with lessonSlugs)
+- "What terms does this lesson rely on, and how does it define them?" (narrow with lessonSlugs)
 
 Complements get-keywords (live set, paginated), get-misconception-graph, get-prior-knowledge-graph, and get-thread-progressions on the same curriculum graph.`,
 

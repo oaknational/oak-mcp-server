@@ -59,9 +59,9 @@ export {
 
 export {
   DEFAULT_KEYWORD_LIMIT,
-  KEYWORD_LESSON_DECORATION_LIMIT,
   MAX_KEYWORD_LIMIT,
-  type KeywordLessons,
+  type RankedKeyword,
+  type ScopedKeywordDefinition,
   type KeywordLimitInvalid,
   type KeywordRetrievalOptions,
   type KeywordSubgraph,

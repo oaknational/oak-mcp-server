@@ -29,6 +29,7 @@ function createKeyword(
     term,
     displayTerm: term,
     definition,
+    definitions: [],
     frequency: 10,
     subjects,
     firstYear: 3,
