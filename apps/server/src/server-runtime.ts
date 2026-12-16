@@ -121,7 +121,7 @@ function logServerReady(runtimeConfig: RuntimeConfig, bootstrapLog: Logger, port
 export async function startConfiguredHttpServer(
   deps: StartConfiguredHttpServerDeps,
 ): Promise<HttpServerLike> {
-  const bootstrapLog = deps.observability.createLogger({ name: 'streamable-http:bootstrap' });
+  const bootstrapLog = deps.observability.createLogger({ name: 'bootstrap' });
   const closeRuntimes = createProcessCloseOwner(
     deps.observability,
     deps.closeProductAnalytics,
