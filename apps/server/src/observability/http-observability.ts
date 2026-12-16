@@ -32,7 +32,7 @@ import { createSentryDelegates } from './sentry-observability-delegates.js';
 export { describeHttpObservabilityError } from './http-observability-error.js';
 export type { HttpSpanHandle, HttpSpanOptions, HttpSyncSpanOptions } from './span-helpers.js';
 
-const DEFAULT_HTTP_SERVICE_NAME = 'oak-curriculum-mcp-streamable-http';
+const DEFAULT_HTTP_SERVICE_NAME = 'oak-mcp-server';
 
 interface CreateHttpObservabilityOptions {
   readonly serviceName?: string;
@@ -89,17 +89,34 @@ export interface HttpObservability {
   close(timeoutMs?: number): Promise<Result<void, ObservabilityCloseError>>;
 }
 
-function createLoggerFactory(
-  runtimeConfig: RuntimeConfig,
-  sentryRuntime: SentryNodeRuntime,
-  getActiveSpanContext: SpanFunctions['getActiveSpanContext'],
-  stdoutSink?: LogSink,
-): HttpObservability['createLogger'] {
+interface LoggerFactoryParams {
+  readonly runtimeConfig: RuntimeConfig;
+  readonly sentryRuntime: SentryNodeRuntime;
+  readonly serviceName: string;
+  readonly getActiveSpanContext: SpanFunctions['getActiveSpanContext'];
+  readonly stdoutSink?: LogSink;
+}
+
+/**
+ * Every logger reports the observability's service name as its resource
+ * `service.name`, matching the Sentry `service` tag. A logger's own `name`
+ * labels the component instead, as the `logger.name` attribute.
+ */
+function createLoggerFactory({
+  runtimeConfig,
+  sentryRuntime,
+  serviceName,
+  getActiveSpanContext,
+  stdoutSink,
+}: LoggerFactoryParams): HttpObservability['createLogger'] {
   const sentrySink = createSentryLogSink(sentryRuntime);
 
   return (loggerOptions) =>
     createHttpLogger(runtimeConfig, {
-      ...loggerOptions,
+      name: serviceName,
+      context: loggerOptions?.name
+        ? { ...loggerOptions.context, 'logger.name': loggerOptions.name }
+        : loggerOptions?.context,
       additionalSinks: sentrySink
         ? [sentrySink, ...(loggerOptions?.additionalSinks ?? [])]
         : loggerOptions?.additionalSinks,
@@ -136,12 +153,13 @@ function buildObservabilityObject(params: BuildObservabilityParams): HttpObserva
         run: async () => await options.run(),
       });
     },
-    createLogger: createLoggerFactory(
-      params.runtimeConfig,
-      params.sentryRuntime,
-      spanFunctions.getActiveSpanContext,
-      params.stdoutSink,
-    ),
+    createLogger: createLoggerFactory({
+      runtimeConfig: params.runtimeConfig,
+      sentryRuntime: params.sentryRuntime,
+      serviceName: params.serviceName,
+      getActiveSpanContext: spanFunctions.getActiveSpanContext,
+      stdoutSink: params.stdoutSink,
+    }),
     withSpan: spanFunctions.withSpan,
     withSpanSync: spanFunctions.withSpanSync,
     setActiveSpanAttribute: spanFunctions.setActiveSpanAttribute,
