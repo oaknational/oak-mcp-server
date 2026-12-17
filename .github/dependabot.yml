@@ -53,6 +53,10 @@ updates:
       # move to the core version the target release needs.
       - dependency-name: '@posthog/mcp'
         versions: ['>=0.11.5']
+      # 26.x needs Node 26.13 or later and a beta commit-analyzer; this repo runs
+      # Node 24. Lift when the runtime moves to Node 26.13 or later.
+      - dependency-name: semantic-release
+        versions: ['>=26']
       # Every release after 5.48.1 needs @posthog/core above 1.47.0, where
       # pnpm-workspace.yaml's overrides hold it. Lift with MCP-907.
       - dependency-name: posthog-node
