@@ -63,6 +63,7 @@ describe('CODEOWNERS and Dependabot', () => {
       '@types/node',
       'markdownlint-cli2',
       'posthog-node',
+      'semantic-release',
       'typescript',
     ]);
     const versionsOf = (name: string) =>
@@ -70,6 +71,7 @@ describe('CODEOWNERS and Dependabot', () => {
     expect(versionsOf('typescript')).toEqual(['>=6.1']);
     expect(versionsOf('@posthog/mcp')).toEqual(['>=0.11.5']);
     expect(versionsOf('posthog-node')).toEqual(['>=5.48.2']);
+    expect(versionsOf('semantic-release')).toEqual(['>=26']);
     expect(versionsOf('@mcpjam/cli')).toEqual(['>=5.0.0']);
     expect(versionsOf('@modelcontextprotocol/ext-apps')).toEqual(['>=2.0.0']);
   });
@@ -250,10 +252,12 @@ describe('lockfile-rebuild', () => {
       '@types/node',
       'markdownlint-cli2',
       'posthog-node',
+      'semantic-release',
       'typescript',
     ]);
     expect(holds.find((h) => h.name === '@posthog/mcp')?.below).toBe('0.11.5');
     expect(holds.find((h) => h.name === 'posthog-node')?.below).toBe('5.48.2');
+    expect(holds.find((h) => h.name === 'semantic-release')?.below).toBe('26');
     expect(holds.find((h) => h.name === '@mcpjam/cli')?.below).toBe('5.0.0');
     expect(holds.find((h) => h.name === '@modelcontextprotocol/ext-apps')?.below).toBe('2.0.0');
   });
