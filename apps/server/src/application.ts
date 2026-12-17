@@ -121,8 +121,7 @@ function setupPostAuthPhases(deps: SetupPostAuthPhasesDeps): void {
  */
 // observability-emission-exempt: orchestration wrapper; emissions live in nested helpers.
 export async function createApp(options: CreateAppOptions): Promise<ExpressWithAppId> {
-  const log =
-    options.logger ?? options.observability.createLogger({ name: 'streamable-http:app-instance' });
+  const log = options.logger ?? options.observability.createLogger({ name: 'app-instance' });
   const { app, timer: bootstrapTimer, appId } = initializeAppInstance(log);
 
   const { allowedHosts, canonicalOrigin } = setupPreAuthPhases(
